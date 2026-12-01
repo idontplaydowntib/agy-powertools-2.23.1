@@ -1,6 +1,6 @@
 > [!IMPORTANT]
 > **Unofficial port for Antigravity 2.23.1** of [WhiteBr1ck/agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) v2.19.4 (MIT). The rest of this README is the upstream text and mentions newer Antigravity versions.
-> Self-updates are disabled so upstream releases cannot overwrite the port, and performance tuning is automatic.
+> Self-updates are disabled so upstream releases cannot overwrite the port. Off-screen message skipping is off because it disrupted chat scrolling.
 >
 > Port additions: animated activity indicators beside busy labels, sidebar running beams on 2.23.1, a fix for the command list while editing, and a fix for progress staying busy after revert.
 > Optional AGY Control Center support: `node scripts/import-agy-hub.mjs` is a practice run that prints counts only (`--apply` imports accounts), and the Accounts panel shows that app's saved quota data for accounts that are not signed in.

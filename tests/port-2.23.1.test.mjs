@@ -7,7 +7,7 @@ import { checkForUpdates, fetchLocalizedReleaseNotes, projectInfo } from '../lib
 import { startUpdate } from '../lib/update-manager.mjs';
 import { createPriorityController } from '../lib/process-priority.mjs';
 import { windowsPerfArgs } from '../scripts/launch-windows.mjs';
-import { createRendererPerf, perfFlags, perfSelectors, perfStyleText } from '../lib/native-perf.mjs';
+import { createRendererPerf, perfFlags, perfSelectors } from '../lib/native-perf.mjs';
 import { DEFAULT_SETTINGS, normalizeSettings } from '../lib/settings.mjs';
 
 const noNetwork = async url => { throw new Error('unexpected network request: ' + url); };
@@ -102,35 +102,21 @@ function fakeDom({ focused = true } = {}) {
   return { doc, win, attrs, turns, head, IO, observed, listeners, setFocus: v => { focused = v; } };
 }
 
-test('performance tuning is automatic, keeps animations, follows pane count and reverts cleanly', () => {
-  assert.deepEqual(perfFlags({ enabled: false }), { offscreenTurns: false, calmIndicators: false, pauseWhenUnfocused: false });
-  // Old toggle values must not stop animations any more.
-  assert.deepEqual(perfFlags({ perfCalmIndicators: true, perfPauseWhenUnfocused: true }), { offscreenTurns: true, calmIndicators: false, pauseWhenUnfocused: false });
-  assert.doesNotMatch(perfStyleText(), /will-change|transform|zoom|scale\(/, 'no tweak may rescale or re-rasterize text');
-
+test('performance tuning never changes transcript heights or stops animations', () => {
+  // Skipping off-screen turns moved the user's scroll position, so no saved value may bring it back.
+  for (const options of [{ enabled: true }, { perfOffscreenTurns: true, perfCalmIndicators: true, perfPauseWhenUnfocused: true }]) {
+    assert.deepEqual(perfFlags(options), { offscreenTurns: false, calmIndicators: false, pauseWhenUnfocused: false });
+  }
   const dom = fakeDom({ focused: false });
-  const query = dom.doc.querySelectorAll.bind(dom.doc);
-  let panes = 1;
-  dom.doc.querySelectorAll = selector => {
-    const found = [...query(selector)];
-    return selector === '[data-testid="conversation-view"]' ? Array.from({ length: panes }, () => found[0]) : found;
-  };
   const perf = createRendererPerf({ doc: dom.doc, win: dom.win });
-  perf.sync({ enabled: true });
-  assert.equal(dom.IO.last.opts.rootMargin, perfSelectors().farMargin);
-  assert.ok(!dom.attrs.has('data-agy-perf-calm'));
-  assert.ok(!dom.attrs.has('data-agy-perf-unfocused'));
-  assert.equal(perf.unfocusedThrottle, false);
-  dom.IO.last.cb([{ target: dom.turns[0], isIntersecting: false }]);
-  assert.ok(dom.turns[0].hasAttribute('data-agy-perf-far'));
-  panes = 3;
+  perf.sync({ enabled: true, perfOffscreenTurns: true });
   perf.scan();
-  assert.equal(dom.IO.last.opts.rootMargin, '700px 0px');
-  perf.sync({ enabled: false });
-  assert.ok(!dom.turns[0].hasAttribute('data-agy-perf-far'));
+  assert.equal(dom.observed.length, 0, 'no turn is observed or marked');
+  assert.equal(dom.head.children.length, 0, 'no performance stylesheet is injected');
+  assert.ok(dom.turns.every(turn => !turn.hasAttribute('data-agy-perf-far')));
+  assert.equal(perf.unfocusedThrottle, false);
   perf.dispose();
   assert.equal(dom.attrs.size, 0);
-  assert.equal(dom.head.children.length, 0);
 });
 
 test('host skips re-injection on a deterministic compatibility error and backs off unhealthy restores', () => {
