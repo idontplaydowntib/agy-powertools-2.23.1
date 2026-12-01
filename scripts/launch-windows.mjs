@@ -99,6 +99,14 @@ export function buildWindowsTargetEnv(baseEnv = process.env, spec = { enabled: f
   return env;
 }
 
+// Opt-in: keep rendering while another window (e.g. a borderless game) covers Antigravity. Both switches
+// are present in the shipped Chromium 152 / Electron 44.3.0 binary. Costs the game CPU/GPU time.
+export function windowsPerfArgs(settings) {
+  return settings?.enabled !== false && settings?.perfKeepRenderingCovered === true
+    ? ['--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding']
+    : [];
+}
+
 export function buildWindowsDirectLaunchPlan({
   platform = process.platform,
   env = process.env,
@@ -138,7 +146,7 @@ export function buildWindowsDirectLaunchPlan({
   const targetEnv = buildWindowsTargetEnv(env, spec);
   const forwardedArgs = (Array.isArray(extraArgs) ? extraArgs : [])
     .filter(arg => typeof arg === 'string' && arg.length > 0);
-  const appArgs = [DEBUG_FLAG, ...chromiumProxyArgs(spec), ...forwardedArgs];
+  const appArgs = [DEBUG_FLAG, ...chromiumProxyArgs(spec), ...windowsPerfArgs(liveSettings), ...forwardedArgs];
 
   return {
     command: exe,

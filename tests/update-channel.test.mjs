@@ -7,7 +7,11 @@ import vm from 'node:vm';
 import { startNativeIntegration } from '../lib/native-host.mjs';
 import { createSettingsStore } from '../lib/settings.mjs';
 import { renderAuxPaneHtml } from '../lib/sidecar-ui.mjs';
-import { checkForUpdates, compareVersions, createUpdateCheckStore } from '../lib/updates.mjs';
+import { checkForUpdates, compareVersions, createUpdateCheckStore, projectInfo } from '../lib/updates.mjs';
+
+// The Antigravity 2.23.1 port ships with updatesDisabled in project.json; these two tests drive the real
+// upstream updater end to end through the default project and only apply when it is enabled.
+const upstreamUpdaterSkip = projectInfo().updatesDisabled ? 'upstream updater disabled in this port (project.json updatesDisabled)' : false;
 
 const project = { githubUrl: 'https://github.com/example/project' };
 const api = 'https://api.github.com/repos/example/project/releases';
@@ -128,7 +132,7 @@ test('legacy cache, throttling, dismissals and late completions are channel scop
   assert.equal(JSON.parse(readFileSync(path)).latest.version, stable.version);
 });
 
-test('native host uses the saved channel for startup, manual checks, localization, dismissal and install', async t => {
+test('native host uses the saved channel for startup, manual checks, localization, dismissal and install', { skip: upstreamUpdaterSkip }, async t => {
   const home = mkdtempSync(join(tmpdir(), 'agy-native-channel-'));
   const dataDir = join(home, '.gemini', 'antigravity', 'plugin_data', 'agy-powertools');
   mkdirSync(dataDir, { recursive: true });
@@ -223,7 +227,7 @@ test('beta marks SemVer prerelease tags as prerelease even if release.prerelease
   assert.equal(isVersionAtLeast('2.20.0-beta.1', '2.20.0-beta.1'), true);
 });
 
-test('real createSettingsStore persists updateChannel end-to-end across settings.set, settings.reset, and settings.import', async t => {
+test('real createSettingsStore persists updateChannel end-to-end across settings.set, settings.reset, and settings.import', { skip: upstreamUpdaterSkip }, async t => {
   const prevNoProxy = process.env.NO_PROXY;
   process.env.NO_PROXY = '*';
   t.after(() => {

@@ -1,3 +1,9 @@
+> [!IMPORTANT]
+> **Unofficial port for Antigravity 2.23.1** of [WhiteBr1ck/agy-powertools](https://github.com/WhiteBr1ck/agy-powertools) v2.19.4 (MIT). The rest of this README is the upstream text and mentions newer Antigravity versions.
+> Self-updates are disabled so upstream releases cannot overwrite the port, and performance tuning is automatic.
+> Tried on Windows 11: loading, composer indicators, session statistics, custom font, message colors and editing. Many other features are untested.
+> Install from a clone of this repository: `powershell -NoProfile -ExecutionPolicy Bypass -File ./install.ps1`
+
 <div align="center">
   <img src="assets/logo.svg" width="72" height="72" alt="Agy Powertools Logo" />
   <h1>Agy Powertools</h1>
