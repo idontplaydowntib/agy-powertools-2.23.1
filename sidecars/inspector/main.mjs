@@ -190,6 +190,6 @@ if (isDirectRun) {
     onInstallUpdate: ({ version: expectedVersion } = {}) => startUpdate({ currentVersion: version, expectedVersion, channel: settings.get().updateChannel, home: paths.home }),
     onUpdateStatus: () => updateStatus(paths.home, version)
   }).catch(() => async () => {});
-  const close = await serveRuntime({ directory: join(paths.data, 'runtime'), version, stop, health: stop.health });
+  const close = await serveRuntime({ directory: join(paths.data, 'runtime'), version, stop, health: stop.health, chat: request => stop.chat(request) });
   for (const event of ['SIGINT', 'SIGTERM']) process.on(event, async () => { await stop(); await closeWebUi(); await close(); process.exit(0); });
 }

@@ -7244,7 +7244,7 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   const collectBetaSectionHeadings = root => findAll(root, n => (n.type === 'section' && typeof n.props?.title === 'string') || (n.type === 'h2' && n.props?.className === 'pt-section-title'))
     .map(n => (n.type === 'section' ? n.props.title : collectText(n)).trim());
   const zhHeadings = collectBetaSectionHeadings(tree);
-  assert.deepEqual(zhHeadings, ['翻译', '辅助与代理', '自定义供应商', '模型分配', '关于']);
+  assert.deepEqual(zhHeadings, ['翻译', '辅助与代理', '智能体会话', '自定义供应商', '模型分配', '关于']);
   assert.equal(new Set(zhHeadings).size, zhHeadings.length, 'Beta tab must not have duplicate section headings');
   const betaVpSections = findAll(tree, n => n.type === 'section' && typeof n.props?.title === 'string');
   const translateSec = betaVpSections.find(n => n.props.title === '翻译');
@@ -7275,7 +7275,7 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   tree = renderTree(React.createElement(panels.Settings));
   const assistSecExpanded = findAll(tree, n => n.type === 'section' && n.props?.title === '辅助与代理')[0];
   assert.ok(findById(assistSecExpanded, 'agy-setting-row-externalSubagentsOptions'));
-  assert.deepEqual(collectBetaSectionHeadings(tree), ['翻译', '辅助与代理', '自定义供应商', '模型分配', '关于']);
+  assert.deepEqual(collectBetaSectionHeadings(tree), ['翻译', '辅助与代理', '智能体会话', '自定义供应商', '模型分配', '关于']);
   findById(tree, 'agy-setting-externalSubagents').props.onCheckedChange(false);
   await new Promise(r => setImmediate(r));
   tree = renderTree(React.createElement(panels.Settings));
@@ -7283,10 +7283,10 @@ test('Settings Advanced 6th category tab renders inline Beta tags, dropdowns, cu
   // Verify English & zh-TW group headings have no duplicates either
   opts = { ...opts, language: 'en' };
   const enTree = renderTree(React.createElement(panels.Settings));
-  assert.deepEqual(collectBetaSectionHeadings(enTree).slice(0, 4), ['Translation', 'Assistance & agents', 'Custom providers', 'Model selection']);
+  assert.deepEqual(collectBetaSectionHeadings(enTree).slice(0, 5), ['Translation', 'Assistance & agents', 'Agent chats', 'Custom providers', 'Model selection']);
   opts = { ...opts, language: 'zh-TW' };
   const twTree = renderTree(React.createElement(panels.Settings));
-  assert.deepEqual(collectBetaSectionHeadings(twTree).slice(0, 4), ['翻譯', '輔助與代理', '自訂供應商', '模型分配']);
+  assert.deepEqual(collectBetaSectionHeadings(twTree).slice(0, 5), ['翻譯', '輔助與代理', '智能體會話', '自訂供應商', '模型分配']);
   opts = { ...opts, language: 'zh-CN' };
   tree = renderTree(React.createElement(panels.Settings));
 
@@ -11270,4 +11270,93 @@ test('same-version bundleHash mismatch disposes and re-initializes native-ui and
   uiB.dispose();
   assert.equal(p.context.__agyPowertools, undefined);
   assert.equal(adapterB.active, false);
+});
+
+test('multi-pane: response timing, footer and branch actions attach only to responses of the loaded chat', async () => {
+  const p = page(true);
+  p.context.location.pathname = '/c/conv-a';
+  p.context.setInterval = () => 1;
+  p.context.clearInterval = () => {};
+  const makeResponse = () => {
+    const actionRow = { isConnected: true, children: [], insertBefore(n) { n.isConnected = true; this.children.push(n); } };
+    const copyBtn = { parentElement: actionRow, closest: () => null };
+    const scope = { querySelector: sel => sel === '[aria-label="Bad response"]' ? copyBtn : null, querySelectorAll: () => [] };
+    const el = {
+      isConnected: true, firstChild: null, children: [],
+      insertBefore(n) { n.isConnected = true; this.children.unshift(n); },
+      closest: sel => sel === '[data-turn-content]' ? scope : null,
+      querySelector: () => null,
+      querySelectorAll: () => []
+    };
+    return { el, actionRow };
+  };
+  const own = makeResponse(), other = makeResponse();
+  p.document.querySelectorAll = sel => sel === '[data-testid="agent-response"]' ? [own.el, other.el] : [];
+  p.context.getComputedStyle = () => ({ display: 'flex' });
+  p.context.HU = m => m?.index;
+  p.context.React = { createElement: (type, props, ...children) => ({ type, props: props || {}, children }) };
+  p.context.ReactDOM = { createRoot: () => ({ render() {}, unmount() {} }) };
+  p.context.__agyNativeAdapter.wrap = el => el;
+  // Both panes have a first turn at step index 0; only the fiber owner tells them apart.
+  p.context.__agyNativeAdapter.composerCascadeId = el => (el === other.el ? 'conv-b' : 'conv-a');
+  p.context.__agyNativeAdapter.fiber = () => ({ memoizedProps: { container: { steps: [{ step: { case: 'userInput' }, metadata: { index: 0 } }] } }, return: null });
+  const settings = { enabled: true, timing: true, responseBranch: true, turnMeta: true, language: 'en' };
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    queueMicrotask(() => {
+      if (req.method === 'settings.get') p.context.__agyPowertoolsReceive(req.id, { ...settings });
+      else if (req.method === 'state') p.context.__agyPowertoolsReceive(req.id, {
+        conversationId: 'conv-a',
+        contextWindow: { usedTokens: 1, maxTokens: 100, categories: [] },
+        telemetry: {},
+        progress: { status: 'complete', tasks: [] },
+        turns: [{ turnNumber: 1, stepIndexStart: 0, stepIndexEnd: 4, status: 'complete', completedAtIso: '2026-11-25T00:00:00Z', durationMs: 4200, toolCalls: [] }],
+        requests: [], errors: []
+      });
+      else p.context.__agyPowertoolsReceive(req.id, { ok: true });
+    });
+  };
+  p.context.__agyInitialSettings = { ...settings };
+  vm.runInContext(source, p.context);
+  await new Promise(r => setTimeout(r, 30));
+  const kinds = list => list.filter(n => n.isConnected).map(n => n.dataset?.agyPowertoolsRoot);
+  assert.ok(kinds(own.el.children).includes('completion'), 'the loaded chat gets its completion time');
+  assert.ok(kinds(own.actionRow.children).includes('response-actions'));
+  assert.deepEqual(kinds(other.el.children), [], 'a response of another chat gets nothing');
+  assert.deepEqual(kinds(other.actionRow.children), []);
+  p.context.__agyPowertools.dispose();
+});
+
+test('subagent stat caches stay bounded without re-fetching the open chat in a loop', async () => {
+  const p = page(true);
+  p.context.location.pathname = '/c/conv-many';
+  p.context.setTimeout = setTimeout;
+  p.context.clearTimeout = clearTimeout;
+  const subs = Array.from({ length: 450 }, (_, i) => ({ id: `sub-${String(i).padStart(3, '0')}`, parentId: 'conv-many', depth: 1, title: `S${i}`, status: 'done', stepCount: 1, createdAtMs: 1000 + i, lastModifiedAtMs: 1000 + i }));
+  p.context.__agyNativeAdapter.subagents = id => (id === 'conv-many' ? subs : []);
+  const settings = { enabled: true, subagentTelemetry: true, language: 'en' };
+  let statsRequests = 0;
+  p.context.__agyPowertoolsHost = raw => {
+    const req = JSON.parse(raw);
+    queueMicrotask(() => {
+      if (req.method === 'settings.get') p.context.__agyPowertoolsReceive(req.id, { ...settings });
+      else if (req.method === 'state') p.context.__agyPowertoolsReceive(req.id, { conversationId: 'conv-many', contextWindow: { usedTokens: 1, maxTokens: 100, categories: [] }, telemetry: {}, progress: { status: 'complete', tasks: [] }, turns: [], requests: [], errors: [] });
+      else if (req.method === 'subagents.stats') {
+        statsRequests++;
+        p.context.__agyPowertoolsReceive(req.id, { items: Object.fromEntries(req.conversationIds.map(id => [id, { telemetry: { stepCount: 1 } }])) });
+      } else p.context.__agyPowertoolsReceive(req.id, { ok: true });
+    });
+  };
+  p.context.__agyInitialSettings = { ...settings };
+  vm.runInContext(source, p.context);
+  try {
+    await new Promise(r => setTimeout(r, 2500));
+    const settled = statsRequests;
+    assert.ok(settled >= Math.ceil(450 / 64) && settled <= Math.ceil(450 / 64) + 2, `backfill finished in ${settled} batches`);
+    await new Promise(r => setTimeout(r, 600));
+    assert.equal(statsRequests, settled, 'no further batches once every subagent of the open chat is cached');
+    assert.equal(p.context.__agyPowertools.subagents.filter(s => s.stats).length, 450, 'all stats of the open chat are kept');
+  } finally {
+    p.context.__agyPowertools.dispose();
+  }
 });

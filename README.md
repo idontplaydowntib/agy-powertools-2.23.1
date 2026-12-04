@@ -5,6 +5,8 @@
 > Port additions: animated activity indicators beside busy labels, sidebar running beams on 2.23.1, a fix for the command list while editing, and a fix for progress staying busy after revert.
 > Optional AGY Control Center support: `node scripts/import-agy-hub.mjs` is a practice run that prints counts only (`--apply` imports accounts), and the Accounts panel shows that app's saved quota data for accounts that are not signed in.
 > Account switching restarts Antigravity and has not been tested in this port.
+>
+> Agent chat tools (MCP server `agy-powertools_chats`): agents can list models, create chats in the same project, send to and read other chats, and archive chats they created. Models and strengths can be chosen per chat or message. Tried live on 2.23.1 with a test chat; new chats are ordinary top-level chats, not subagents. Settings > Advanced > Agent chats shows only the agent-to-agent activity.
 > Tried on Windows 11: loading, composer indicators, session statistics, custom font, message colors and editing. Many other features are untested.
 > Install from a clone of this repository: `powershell -NoProfile -ExecutionPolicy Bypass -File ./install.ps1`
 

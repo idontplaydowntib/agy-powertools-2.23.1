@@ -275,3 +275,36 @@ test('the first canceled request still supplies a client context estimate', t =>
   assert.equal(context.maxTokens, 512000);
   assert.deepEqual(context.models.map(m => [m.fullName, m.isCurrent, m.usedTokens]), [[neon, true, 12000]]);
 });
+
+test('transcript lines are read incrementally while a file grows and re-read in full when it is rewritten', async t => {
+  const { readJsonLines } = await import('../lib/session-parser.mjs');
+  const { appendFileSync, readFileSync, renameSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'agy-lines-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'transcript.jsonl');
+  const full = () => readFileSync(file, 'utf8').split('\n').filter(Boolean).flatMap(line => { try { return [JSON.parse(line)]; } catch { return []; } });
+  const step = (i, extra = {}) => JSON.stringify({ step_index: i, type: 'PLANNER_RESPONSE', content: `reply ${i} é漢`, ...extra });
+  writeFileSync(file, [step(0), step(1)].join('\n') + '\n');
+  assert.deepEqual(readJsonLines(file), full());
+  appendFileSync(file, step(2) + '\n' + step(3).slice(0, 20));
+  assert.deepEqual(readJsonLines(file), full(), 'an unfinished last line is skipped like a full read');
+  appendFileSync(file, step(3).slice(20) + '\n');
+  assert.deepEqual(readJsonLines(file).map(s => s.step_index), [0, 1, 2, 3], 'the line completed later is parsed once');
+  appendFileSync(file, step(4));
+  assert.deepEqual(readJsonLines(file).map(s => s.step_index), [0, 1, 2, 3, 4], 'a complete last line without newline is used');
+  const first = readJsonLines(file);
+  first.push({ injected: true });
+  assert.equal(readJsonLines(file).length, 5, 'callers get their own array');
+  writeFileSync(file, step(9) + '\n');
+  assert.deepEqual(readJsonLines(file), full(), 'a shorter rewrite is read in full');
+  writeFileSync(file, step(8) + '\n');
+  assert.deepEqual(readJsonLines(file).map(s => s.step_index), [8], 'a same-size rewrite is read in full');
+  writeFileSync(file, step(7, { pad: 'x'.repeat(200) }) + '\n' + step(10) + '\n');
+  assert.deepEqual(readJsonLines(file).map(s => s.step_index), [7, 10], 'a longer rewrite with a different tail is read in full');
+  const other = join(dir, 'next.jsonl');
+  writeFileSync(other, step(20) + '\n' + step(21) + '\n' + step(22) + '\n');
+  renameSync(other, file);
+  assert.deepEqual(readJsonLines(file).map(s => s.step_index), [20, 21, 22], 'a replaced file is read in full');
+  assert.deepEqual(readJsonLines(join(dir, 'missing.jsonl')), []);
+});

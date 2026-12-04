@@ -6,6 +6,13 @@
       "env": {
         "NODE_USE_ENV_PROXY": "0"
       }
+    },
+    "chats": {
+      "command": "node",
+      "args": ["./scripts/chat-mcp.mjs"],
+      "env": {
+        "NODE_USE_ENV_PROXY": "0"
+      }
     }
   }
 }

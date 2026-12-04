@@ -58,7 +58,8 @@ test('native-bindings resolves exactly one 2.23.1 component per binding', { skip
     HC: 'g_', IC: 'h_', JC: 'i_+attrs', KC: 'j_', GC: 'f_', Uy: 'tA', XP: 'dX+describedby', UP: 'v3+testid', TP: 'u3', VP: 'w3',
     dq: 'W', k0: 'WZ', Sy: 'ty', kT: 'NL', lT: 'OL', mT: 'PL', nT: 'QL', um: 'Xm', HU: 'uy', resolve: 'qWb', segment: 'ZSb',
     menu: 'WDb', I: 'T', YF: 'te', Wz: 'NC', sidebarItems: 'Xrb', MUa: 'mWa', Gy: 'xJ', markdown: 'q3', tc: 'mc', Wb: 'p',
-    IJ: '$E', LN: 'BJ', Shd: '(scope item fallback)'
+    IJ: '$E', LN: 'BJ', Shd: '(scope item fallback)',
+    chatStart: 'nPb', chatConfig: 'rWb', chatAgentSpec: 'E4', chatReviewMode: 'ynb', ModelEnum: 'I'
   };
   for (const [key, name] of Object.entries(expected)) assert.equal(names[key], name, key);
   assert.equal(names.createProjectMsg, undefined);
